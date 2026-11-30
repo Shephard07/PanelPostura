@@ -1,0 +1,956 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Monitor Inteligente de Ergonomía - SENATI</title>
+  <style>
+    :root {
+      --bg-base: #070d1a;
+      --bg-surface: rgba(15, 23, 42, 0.82);
+      --bg-card: rgba(30, 41, 59, 0.65);
+      --border-subtle: rgba(148, 163, 184, 0.16);
+      --text-primary: #f8fafc;
+      --text-secondary: #94a3b8;
+      --text-muted: #64748b;
+
+      --accent-blue: #38bdf8;
+      --accent-blue-strong: #0284c7;
+
+      --green: #22c55e;
+      --green-bg: rgba(21, 128, 61, 0.22);
+      --green-border: rgba(34, 197, 94, 0.55);
+
+      --red: #ef4444;
+      --red-bg: rgba(185, 28, 28, 0.25);
+      --red-border: rgba(239, 68, 68, 0.65);
+
+      --yellow: #f59e0b;
+      --yellow-bg: rgba(180, 83, 9, 0.24);
+      --yellow-border: rgba(245, 158, 11, 0.55);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: var(--bg-base);
+      background-image:
+        radial-gradient(circle at 15% 15%, rgba(56, 189, 248, 0.12), transparent 40%),
+        radial-gradient(circle at 85% 80%, rgba(34, 197, 94, 0.08), transparent 45%),
+        linear-gradient(180deg, #070d1a 0%, #0f172a 100%);
+      color: var(--text-primary);
+      min-height: 100vh;
+      margin: 0;
+      padding: 28px 20px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .app-container {
+      width: 100%;
+      max-width: 960px;
+    }
+
+    /* Header */
+    .header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      margin-bottom: 22px;
+    }
+
+    .title-group h1 {
+      margin: 0 0 4px 0;
+      font-size: clamp(1.45rem, 2.5vw, 1.9rem);
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      background: linear-gradient(90deg, #f8fafc 0%, #38bdf8 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    p.sub {
+      margin: 0;
+      color: var(--text-secondary);
+      font-size: 0.92rem;
+    }
+
+    .header-badges {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .pill-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      background: rgba(30, 41, 59, 0.85);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-secondary);
+    }
+
+    .pill-badge.live {
+      color: #86efac;
+      border-color: rgba(34, 197, 94, 0.4);
+      background: rgba(21, 128, 61, 0.2);
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--text-muted);
+    }
+
+    .pill-badge.live .dot {
+      background: var(--green);
+      box-shadow: 0 0 8px var(--green);
+      animation: pulse-dot 1.6s infinite;
+    }
+
+    @keyframes pulse-dot {
+      0%, 100% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.35); opacity: 0.65; }
+    }
+
+    /* Main Dashboard Grid */
+    .dashboard {
+      display: grid;
+      grid-template-columns: 380px 1fr;
+      gap: 22px;
+      align-items: stretch;
+    }
+
+    @media (max-width: 840px) {
+      .dashboard {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .panel {
+      background: var(--bg-surface);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--border-subtle);
+      border-radius: 18px;
+      padding: 22px;
+      box-shadow: 0 20px 45px rgba(0, 0, 0, 0.45);
+      display: flex;
+      flex-direction: column;
+    }
+
+    .panel-title {
+      font-size: 0.76rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-secondary);
+      margin: 0 0 14px 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    /* Camera Viewport */
+    .camera-frame {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      border-radius: 14px;
+      overflow: hidden;
+      background: #020617;
+      border: 2px solid rgba(51, 65, 85, 0.9);
+      transition: border-color 0.25s ease, box-shadow 0.25s ease;
+    }
+
+    .camera-frame.state-verde {
+      border-color: var(--green);
+      box-shadow: 0 0 24px rgba(34, 197, 94, 0.28);
+    }
+
+    .camera-frame.state-rojo {
+      border-color: var(--red);
+      box-shadow: 0 0 28px rgba(239, 68, 68, 0.42);
+    }
+
+    .camera-frame.state-amarillo {
+      border-color: var(--yellow);
+      box-shadow: 0 0 22px rgba(245, 158, 11, 0.28);
+    }
+
+    #canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .camera-placeholder {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      padding: 20px;
+      text-align: center;
+      color: var(--text-muted);
+      background: radial-gradient(circle at center, rgba(30, 41, 59, 0.45), #020617 80%);
+      pointer-events: none;
+      transition: opacity 0.25s ease;
+    }
+
+    .camera-placeholder.hidden {
+      opacity: 0;
+    }
+
+    .camera-placeholder svg {
+      width: 44px;
+      height: 44px;
+      opacity: 0.7;
+      color: var(--accent-blue);
+    }
+
+    .camera-placeholder span {
+      font-size: 0.86rem;
+      line-height: 1.4;
+      max-width: 220px;
+    }
+
+    .camera-hud {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      right: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      pointer-events: none;
+    }
+
+    .hud-tag {
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      padding: 4px 9px;
+      border-radius: 6px;
+      background: rgba(2, 6, 23, 0.75);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      color: #e2e8f0;
+      backdrop-filter: blur(4px);
+    }
+
+    /* Controls */
+    .controls {
+      display: flex;
+      gap: 10px;
+      margin-top: 16px;
+    }
+
+    button {
+      font-family: inherit;
+      border: none;
+      border-radius: 10px;
+      cursor: pointer;
+      font-weight: 600;
+      transition: transform 0.12s ease, background 0.2s ease, box-shadow 0.2s ease, opacity 0.2s ease;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    button:active:not(:disabled) {
+      transform: scale(0.98);
+    }
+
+    #btnIniciar {
+      flex: 1;
+      padding: 13px 18px;
+      font-size: 0.95rem;
+      background: linear-gradient(135deg, #0ea5e9 0%, #0284c7 100%);
+      color: #ffffff;
+      box-shadow: 0 6px 18px rgba(2, 132, 199, 0.35);
+    }
+
+    #btnIniciar:hover:not(:disabled) {
+      background: linear-gradient(135deg, #38bdf8 0%, #0369a1 100%);
+      box-shadow: 0 8px 22px rgba(14, 165, 233, 0.45);
+    }
+
+    #btnIniciar:disabled {
+      background: #334155;
+      color: #94a3b8;
+      box-shadow: none;
+      cursor: not-allowed;
+    }
+
+    .btn-secondary {
+      padding: 12px 14px;
+      font-size: 0.85rem;
+      background: rgba(51, 65, 85, 0.65);
+      color: #cbd5e1;
+      border: 1px solid var(--border-subtle);
+    }
+
+    .btn-secondary:hover {
+      background: rgba(71, 85, 105, 0.85);
+      color: #ffffff;
+    }
+
+    /* Right Panel: Indicators */
+    .indicators-panel {
+      gap: 18px;
+    }
+
+    /* Traffic light + Main Status Banner */
+    .status-card {
+      display: flex;
+      align-items: center;
+      gap: 18px;
+      padding: 16px 18px;
+      border-radius: 14px;
+      background: rgba(30, 41, 59, 0.75);
+      border: 1px solid var(--border-subtle);
+      transition: background 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+    }
+
+    .status-card.verde {
+      background: var(--green-bg);
+      border-color: var(--green-border);
+      box-shadow: 0 0 24px rgba(34, 197, 94, 0.16);
+    }
+
+    .status-card.rojo {
+      background: var(--red-bg);
+      border-color: var(--red-border);
+      box-shadow: 0 0 28px rgba(239, 68, 68, 0.24);
+      animation: alert-pulse 1.3s ease-in-out infinite;
+    }
+
+    .status-card.amarillo {
+      background: var(--yellow-bg);
+      border-color: var(--yellow-border);
+      box-shadow: 0 0 22px rgba(245, 158, 11, 0.16);
+    }
+
+    @keyframes alert-pulse {
+      0%, 100% { box-shadow: 0 0 20px rgba(239, 68, 68, 0.22); }
+      50% { box-shadow: 0 0 34px rgba(239, 68, 68, 0.48); }
+    }
+
+    /* Semáforo visual */
+    .semaforo {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      padding: 9px 8px;
+      background: #090f1d;
+      border-radius: 999px;
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.7);
+      flex-shrink: 0;
+    }
+
+    .luz {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #1e293b;
+      opacity: 0.28;
+      transition: opacity 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease, background 0.2s ease;
+    }
+
+    .luz.luz-rojo { background: #ef4444; }
+    .luz.luz-amarillo { background: #f59e0b; }
+    .luz.luz-verde { background: #22c55e; }
+
+    .status-card.rojo .luz.luz-rojo {
+      opacity: 1;
+      transform: scale(1.1);
+      box-shadow: 0 0 12px #ef4444, 0 0 22px rgba(239, 68, 68, 0.8);
+    }
+
+    .status-card.amarillo .luz.luz-amarillo {
+      opacity: 1;
+      transform: scale(1.1);
+      box-shadow: 0 0 12px #f59e0b, 0 0 22px rgba(245, 158, 11, 0.8);
+    }
+
+    .status-card.verde .luz.luz-verde {
+      opacity: 1;
+      transform: scale(1.1);
+      box-shadow: 0 0 12px #22c55e, 0 0 22px rgba(34, 197, 94, 0.8);
+    }
+
+    .status-info {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .status-label {
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-secondary);
+      margin-bottom: 3px;
+      font-weight: 700;
+    }
+
+    #estado {
+      font-size: 1.22rem;
+      font-weight: 700;
+      line-height: 1.25;
+      color: #ffffff;
+    }
+
+    .status-tip {
+      margin-top: 4px;
+      font-size: 0.83rem;
+      color: #cbd5e1;
+      line-height: 1.35;
+    }
+
+    /* Confidence Bars */
+    .metrics-section {
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: 14px;
+      padding: 16px 18px;
+    }
+
+    .threshold-note {
+      font-size: 0.72rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      text-transform: none;
+      letter-spacing: 0;
+    }
+
+    #metricas {
+      display: flex;
+      flex-direction: column;
+      gap: 13px;
+    }
+
+    .metric-empty {
+      color: var(--text-muted);
+      font-size: 0.88rem;
+      padding: 10px 0;
+      text-align: center;
+    }
+
+    .metric-row {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      padding: 8px 10px;
+      border-radius: 10px;
+      background: rgba(15, 23, 42, 0.55);
+      border: 1px solid transparent;
+      transition: border-color 0.2s ease, background 0.2s ease;
+    }
+
+    .metric-row.is-active {
+      background: rgba(15, 23, 42, 0.9);
+      border-color: rgba(148, 163, 184, 0.3);
+    }
+
+    .metric-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.9rem;
+    }
+
+    .metric-name {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 600;
+      color: #e2e8f0;
+    }
+
+    .metric-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+    }
+
+    .metric-value {
+      font-variant-numeric: tabular-nums;
+      font-weight: 700;
+      font-size: 0.95rem;
+      color: #f8fafc;
+    }
+
+    .bar-track {
+      position: relative;
+      height: 10px;
+      width: 100%;
+      background: rgba(51, 65, 85, 0.55);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    /* 80% threshold marker */
+    .bar-track::after {
+      content: "";
+      position: absolute;
+      left: 80%;
+      top: 0;
+      bottom: 0;
+      width: 2px;
+      background: rgba(248, 250, 252, 0.35);
+      z-index: 2;
+    }
+
+    .bar-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      transition: width 0.14s ease-out;
+    }
+
+    .theme-green .metric-dot { background: var(--green); }
+    .theme-green .bar-fill { background: linear-gradient(90deg, #16a34a, #4ade80); }
+    .theme-green.is-active { border-color: rgba(34, 197, 94, 0.45); }
+
+    .theme-red .metric-dot { background: var(--red); }
+    .theme-red .bar-fill { background: linear-gradient(90deg, #dc2626, #f87171); }
+    .theme-red.is-active { border-color: rgba(239, 68, 68, 0.45); }
+
+    .theme-yellow .metric-dot { background: var(--yellow); }
+    .theme-yellow .bar-fill { background: linear-gradient(90deg, #d97706, #fbbf24); }
+    .theme-yellow.is-active { border-color: rgba(245, 158, 11, 0.45); }
+
+    .theme-blue .metric-dot { background: var(--accent-blue); }
+    .theme-blue .bar-fill { background: linear-gradient(90deg, #0284c7, #38bdf8); }
+
+    /* KPI Stats Grid */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+      margin-top: auto;
+    }
+
+    @media (max-width: 480px) {
+      .kpi-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .kpi-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: 14px;
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .kpi-card.alert-kpi {
+      border-color: rgba(239, 68, 68, 0.28);
+      background: linear-gradient(180deg, rgba(127, 29, 29, 0.18), rgba(30, 41, 59, 0.65));
+    }
+
+    .kpi-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+    }
+
+    .kpi-value-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .kpi-number {
+      font-variant-numeric: tabular-nums;
+      font-size: 1.85rem;
+      font-weight: 800;
+      line-height: 1.1;
+      color: #f8fafc;
+    }
+
+    .alert-kpi .kpi-number {
+      color: #fca5a5;
+    }
+
+    .kpi-sub {
+      font-size: 0.76rem;
+      color: var(--text-muted);
+    }
+
+    .btn-reset-mini {
+      padding: 4px 9px;
+      font-size: 0.72rem;
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.08);
+      color: #cbd5e1;
+      border: 1px solid rgba(148, 163, 184, 0.2);
+    }
+
+    .btn-reset-mini:hover {
+      background: rgba(255, 255, 255, 0.16);
+      color: #ffffff;
+    }
+  </style>
+</head>
+<body>
+  <div class="app-container">
+    <header class="header">
+      <div class="title-group">
+        <h1>Monitor de Ergonomía ML</h1>
+        <p class="sub">Detección de postura en tiempo real con TensorFlow.js (PoseNet)</p>
+      </div>
+      <div class="header-badges">
+        <span class="pill-badge">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
+          100% Local (Privado)
+        </span>
+        <span id="badgeConexion" class="pill-badge">
+          <span class="dot"></span>
+          <span id="textoConexion">En espera</span>
+        </span>
+      </div>
+    </header>
+
+    <main class="dashboard">
+      <!-- Panel Izquierdo: Cámara y Esqueleto -->
+      <section class="panel">
+        <div class="panel-title">
+          <span>Vista de Cámara y Esqueleto</span>
+          <span class="threshold-note">PoseNet 17 puntos</span>
+        </div>
+
+        <div id="cameraFrame" class="camera-frame">
+          <canvas id="canvas"></canvas>
+          <div id="cameraPlaceholder" class="camera-placeholder">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path>
+              <circle cx="12" cy="13" r="4"></circle>
+            </svg>
+            <span>Presiona <strong>Iniciar Monitoreo</strong> para activar tu cámara web</span>
+          </div>
+          <div class="camera-hud">
+            <span id="hudEstado" class="hud-tag">CÁMARA INACTIVA</span>
+            <span id="hudConfianza" class="hud-tag">--%</span>
+          </div>
+        </div>
+
+        <div class="controls">
+          <button id="btnIniciar" onclick="iniciar()">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
+            Iniciar Monitoreo
+          </button>
+        </div>
+      </section>
+
+      <!-- Panel Derecho: Semáforo e Indicadores -->
+      <section class="panel indicators-panel">
+        <div class="panel-title">
+          <span>Indicadores de Postura</span>
+          <span class="threshold-note">Actualización en tiempo real</span>
+        </div>
+
+        <!-- Semáforo + Estado Principal -->
+        <div id="statusCard" class="status-card">
+          <div class="semaforo" aria-label="Semáforo de postura">
+            <div class="luz luz-rojo" title="Mala Postura"></div>
+            <div class="luz luz-amarillo" title="Ausente / En Pausa"></div>
+            <div class="luz luz-verde" title="Postura Correcta"></div>
+          </div>
+          <div class="status-info">
+            <div class="status-label">Estado Ergonómico Actual</div>
+            <div id="estado">Esperando inicio...</div>
+            <div id="estadoTip" class="status-tip">Inicia el monitoreo para evaluar tu postura frente a la pantalla.</div>
+          </div>
+        </div>
+
+        <!-- Barras de Probabilidad -->
+        <div class="metrics-section">
+          <div class="panel-title" style="margin-bottom: 10px;">
+            <span>Confianza por Clase</span>
+            <span class="threshold-note">Umbral de alerta: 80%</span>
+          </div>
+          <div id="metricas">
+            <div class="metric-empty">Las métricas aparecerán al iniciar la detección.</div>
+          </div>
+        </div>
+
+        <!-- Contadores / KPIs -->
+        <div class="kpi-grid">
+          <div class="kpi-card alert-kpi">
+            <div class="kpi-top">
+              <span>Alertas de Mala Postura</span>
+              <button type="button" class="btn-reset-mini" onclick="reiniciarAlertas()" title="Reiniciar contador">Reiniciar</button>
+            </div>
+            <div class="kpi-value-row">
+              <span id="contadorAlertas" class="kpi-number">0</span>
+              <span class="kpi-sub">eventos detectados</span>
+            </div>
+          </div>
+
+          <div class="kpi-card">
+            <div class="kpi-top">
+              <span>Tiempo de Sesión</span>
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+            </div>
+            <div class="kpi-value-row">
+              <span id="tiempoSesion" class="kpi-number">00:00</span>
+              <span id="buenaPosturaPct" class="kpi-sub">Buena postura: --%</span>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Librerías de TensorFlow.js y Teachable Machine Pose -->
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@1.3.1/dist/tf.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@teachablemachine/pose@0.8/dist/teachablemachine-pose.min.js"></script>
+
+  <script>
+    const URL_MODELO = "./my-pose-model/";
+    let model, webcam, ctx, maxPredictions;
+    let alertas = 0;
+    let enMalaPostura = false;
+    let metricasInicializadas = false;
+    let filasMetricas = [];
+
+    // Estadísticas de sesión
+    let inicioSesion = null;
+    let framesTotales = 0;
+    let framesCorrectos = 0;
+
+    async function iniciar() {
+      const btn = document.getElementById("btnIniciar");
+      const cajaEstado = document.getElementById("estado");
+      const tipEstado = document.getElementById("estadoTip");
+
+      btn.disabled = true;
+      btn.textContent = "Cargando modelo y cámara...";
+      cajaEstado.textContent = "Cargando modelo...";
+      tipEstado.textContent = "Preparando red neuronal PoseNet en tu navegador.";
+
+      try {
+        const modelURL = URL_MODELO + "model.json";
+        const metadataURL = URL_MODELO + "metadata.json";
+
+        // 1. Cargar modelo de posturas
+        model = await tmPose.load(modelURL, metadataURL);
+        maxPredictions = model.getTotalClasses();
+
+        // 2. Configurar cámara web (300x300, espejo activado)
+        const size = 300;
+        webcam = new tmPose.Webcam(size, size, true);
+        await webcam.setup();
+        await webcam.play();
+
+        // 3. Configurar canvas para dibujar video y esqueleto
+        const canvas = document.getElementById("canvas");
+        canvas.width = size;
+        canvas.height = size;
+        ctx = canvas.getContext("2d");
+
+        // Actualizar UI activa
+        document.getElementById("cameraPlaceholder").classList.add("hidden");
+        document.getElementById("badgeConexion").classList.add("live");
+        document.getElementById("textoConexion").textContent = "Monitoreo activo";
+        document.getElementById("hudEstado").textContent = "EN VIVO";
+        btn.textContent = "Monitoreo Activo";
+
+        inicioSesion = Date.now();
+        window.requestAnimationFrame(loop);
+      } catch (err) {
+        console.error(err);
+        btn.disabled = false;
+        btn.textContent = "Reintentar Monitoreo";
+        cajaEstado.textContent = "Error al iniciar";
+        tipEstado.textContent = "Verifica los permisos de cámara web y que el sitio se ejecute en un servidor local.";
+      }
+    }
+
+    async function loop() {
+      webcam.update();
+      await predecir();
+      actualizarTiempoSesion();
+      window.requestAnimationFrame(loop);
+    }
+
+    function obtenerTemaClase(nombreClase) {
+      const lower = nombreClase.toLowerCase();
+      if (lower.includes("correcta")) return "theme-green";
+      if (lower.includes("mala")) return "theme-red";
+      if (lower.includes("ausente")) return "theme-yellow";
+      return "theme-blue";
+    }
+
+    function construirFilasMetricas(predicciones) {
+      const contenedor = document.getElementById("metricas");
+      contenedor.innerHTML = "";
+      filasMetricas = [];
+
+      for (let i = 0; i < predicciones.length; i++) {
+        const clase = predicciones[i].className;
+        const tema = obtenerTemaClase(clase);
+
+        const row = document.createElement("div");
+        row.className = `metric-row ${tema}`;
+
+        const header = document.createElement("div");
+        header.className = "metric-header";
+
+        const nameSpan = document.createElement("span");
+        nameSpan.className = "metric-name";
+
+        const dot = document.createElement("span");
+        dot.className = "metric-dot";
+
+        const labelText = document.createTextNode(clase);
+        nameSpan.appendChild(dot);
+        nameSpan.appendChild(labelText);
+
+        const valueSpan = document.createElement("span");
+        valueSpan.className = "metric-value";
+        valueSpan.textContent = "0.0%";
+
+        header.appendChild(nameSpan);
+        header.appendChild(valueSpan);
+
+        const track = document.createElement("div");
+        track.className = "bar-track";
+
+        const fill = document.createElement("div");
+        fill.className = "bar-fill";
+        track.appendChild(fill);
+
+        row.appendChild(header);
+        row.appendChild(track);
+        contenedor.appendChild(row);
+
+        filasMetricas.push({ row, valueSpan, fill });
+      }
+
+      metricasInicializadas = true;
+    }
+
+    async function predecir() {
+      const { pose, posenetOutput } = await model.estimatePose(webcam.canvas);
+      const predicciones = await model.predict(posenetOutput);
+
+      if (!metricasInicializadas) {
+        construirFilasMetricas(predicciones);
+      }
+
+      let mejorIndex = 0;
+      for (let i = 0; i < maxPredictions; i++) {
+        const prob = (predicciones[i].probability * 100).toFixed(1);
+        const fila = filasMetricas[i];
+        fila.valueSpan.textContent = `${prob}%`;
+        fila.fill.style.width = `${prob}%`;
+
+        if (predicciones[i].probability > predicciones[mejorIndex].probability) {
+          mejorIndex = i;
+        }
+      }
+
+      for (let i = 0; i < maxPredictions; i++) {
+        filasMetricas[i].row.classList.toggle("is-active", i === mejorIndex);
+      }
+
+      const mejor = predicciones[mejorIndex];
+      const mejorPct = (mejor.probability * 100).toFixed(0);
+      document.getElementById("hudConfianza").textContent = `${mejor.className}: ${mejorPct}%`;
+
+      const statusCard = document.getElementById("statusCard");
+      const cameraFrame = document.getElementById("cameraFrame");
+      const cajaEstado = document.getElementById("estado");
+      const tipEstado = document.getElementById("estadoTip");
+      const nombre = mejor.className.toLowerCase();
+
+      framesTotales++;
+
+      if (nombre.includes("mala") && mejor.probability >= 0.8) {
+        cajaEstado.textContent = "¡ALERTA! Corrige tu postura";
+        tipEstado.textContent = "Endereza tu espalda y alinea la cabeza frente a la pantalla.";
+        statusCard.className = "status-card rojo";
+        cameraFrame.className = "camera-frame state-rojo";
+
+        if (!enMalaPostura) {
+          alertas++;
+          document.getElementById("contadorAlertas").textContent = alertas;
+          enMalaPostura = true;
+        }
+      } else if (nombre.includes("correcta") && mejor.probability >= 0.8) {
+        cajaEstado.textContent = "Postura Correcta";
+        tipEstado.textContent = "Excelente alineación. Mantén los hombros relajados.";
+        statusCard.className = "status-card verde";
+        cameraFrame.className = "camera-frame state-verde";
+        enMalaPostura = false;
+        framesCorrectos++;
+      } else {
+        cajaEstado.textContent = "Usuario Ausente / En Pausa";
+        tipEstado.textContent = "No se detecta postura estable frente a la cámara.";
+        statusCard.className = "status-card amarillo";
+        cameraFrame.className = "camera-frame state-amarillo";
+        enMalaPostura = false;
+      }
+
+      if (framesTotales > 0) {
+        const pctBuena = Math.round((framesCorrectos / framesTotales) * 100);
+        document.getElementById("buenaPosturaPct").textContent = `Buena postura: ${pctBuena}%`;
+      }
+
+      dibujarEsqueleto(pose);
+    }
+
+    function actualizarTiempoSesion() {
+      if (!inicioSesion) return;
+      const transcurrido = Math.floor((Date.now() - inicioSesion) / 1000);
+      const minutos = String(Math.floor(transcurrido / 60)).padStart(2, "0");
+      const segundos = String(transcurrido % 60).padStart(2, "0");
+      document.getElementById("tiempoSesion").textContent = `${minutos}:${segundos}`;
+    }
+
+    function reiniciarAlertas() {
+      alertas = 0;
+      document.getElementById("contadorAlertas").textContent = "0";
+    }
+
+    function dibujarEsqueleto(pose) {
+      if (webcam.canvas) {
+        ctx.drawImage(webcam.canvas, 0, 0);
+        if (pose) {
+          const minConfianza = 0.5;
+          tmPose.drawKeypoints(pose.keypoints, minConfianza, ctx);
+          tmPose.drawSkeleton(pose.keypoints, minConfianza, ctx);
+        }
+      }
+    }
+  </script>
+</body>
+</html>
